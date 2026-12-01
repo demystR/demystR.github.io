@@ -159,6 +159,7 @@ const f2 = v => sgn(v) + Math.abs(v).toFixed(2);
 const fmtP = p => p < 0.001 ? '< .001' : '= ' + p.toFixed(3).replace(/^0/, '');
 const uid = () => Math.random().toString(36).slice(2, 10);
 const BW = 0.25; // bin width in t units
+const XLO = -8, XHI = 6; // fixed x axis
 
 // ---- statistics ----
 function lgamma(x){ const g = [676.5203681218851,-1259.1392167224028,771.32342877765313,-176.61502916214059,12.507343278686905,-0.13857109526572012,9.9843695780195716e-6,1.5056327351493116e-7];
@@ -258,7 +259,7 @@ function draw(newId){
   if (S.overlap) return drawOverlap(W, H);
   const live = S.rounds[S.round], prev = S.round === 2 ? S.rounds[1] : [], ghosts = ghostsOf(S.round);
   const vis = live.map(d => d.v).concat(ghosts, prev.map(d => d.v), S.obs === null ? [] : [S.obs, S.tails === 'two' ? -S.obs : S.obs]);
-  const lo = Math.max(-8, Math.floor(Math.min(-4, ...vis))), hi = Math.min(8, Math.ceil(Math.max(S.round === 2 ? 6 : 4, ...vis)));
+  const lo = XLO, hi = XHI; // fixed axis in every view and round; values beyond sit at the edge
   const clampK = v => Math.max(Math.round(lo / BW), Math.min(Math.round(hi / BW), Math.round(v / BW)));
   const m = { l: 16, r: 16, t: 34, b: 48 }, k0 = Math.round(lo / BW), k1 = Math.round(hi / BW), nb = k1 - k0 + 1, bw = (W - m.l - m.r) / nb;
   const X = v => m.l + (v / BW - k0 + 0.5) * bw, base = H - m.b;
@@ -298,38 +299,41 @@ function draw(newId){
 function nullRound(){ const m1 = describe(deckFor(1)).m; return Math.abs(m1 - S.cfg.mu0) < 1e-9 ? 1 : 2; }
 const kdeCache = {};
 function altDensity(r){ const sm = sim(r), key = sm.ok + '|' + sm.all.length + '|' + r; if (kdeCache[key]) return kdeCache[key];
-  const h = 0.3, lo = -12, step = 0.05, n = Math.round(24 / step), grid = new Float64Array(n + 1), c = 1 / (sm.all.length * h * Math.sqrt(2 * Math.PI));
+  const h = 0.4, lo = -12, step = 0.05, n = Math.round(24 / step), grid = new Float64Array(n + 1), c = 1 / (sm.all.length * h * Math.sqrt(2 * Math.PI));
   for (const t of sm.all){ const a = Math.max(0, Math.floor((t - 4 * h - lo) / step)), b = Math.min(n, Math.ceil((t + 4 * h - lo) / step));
     for (let i = a; i <= b; i++){ const z = (lo + i * step - t) / h; grid[i] += c * Math.exp(-0.5 * z * z); } }
-  return kdeCache[key] = v => { const i = Math.round((v - lo) / step); return i < 0 || i > n ? 0 : grid[i]; }; }
+  return kdeCache[key] = v => { const u = (v - lo) / step, i = Math.floor(u); if (i < 0 || i >= n) return 0; return grid[i] + (grid[i + 1] - grid[i]) * (u - i); }; }
+function jit(key){ let h = 2166136261; for (const ch of String(key)) h = Math.imul(h ^ ch.charCodeAt(0), 16777619); return ((h >>> 0) % 1000) / 1000; }
 function drawOverlap(W, H){
-  // both rounds on one baseline: in each bin, round with null true on the left, round with null false on the right
-  const nr = nullRound(), gu = ghostsOf(nr), gd = ghostsOf(3 - nr), up = gu.concat(S.rounds[nr].map(d => d.v)), dn = gd.concat(S.rounds[3 - nr].map(d => d.v)), c = S.obs, B2 = Math.abs(c) / 5; // bin edges fall exactly on the cutoffs
-  const all = up.concat(dn, [c, -c]);
-  const lo = Math.max(-8, Math.floor(Math.min(-4, ...all))), hi = Math.min(8, Math.ceil(Math.max(4, ...all)));
-  const k0 = Math.floor(lo / B2), k1 = Math.ceil(hi / B2) - 1, m = { l: 16, r: 16, t: 34, b: 48 }, bw = (W - m.l - m.r) / (k1 - k0 + 1);
-  const clampK = v => Math.max(k0, Math.min(k1, Math.floor(v / B2))), X = v => m.l + (v / B2 - k0) * bw, base = H - m.b;
-  const stackOf = (vs, ng) => { const st = {}; return vs.map((v, j) => { const k = clampK(v); st[k] = (st[k] || 0) + 1; return { k, i: st[k] - 1, v, g: j < ng }; }); };
-  const A = stackOf(up, gu.length), Bv = stackOf(dn, gd.length), mx = Math.max(6, ...A.concat(Bv).map(x => x.i + 1));
-  const r = Math.max(1.5, Math.min(bw * 0.23, (base - m.t) / (2 * mx)));
+  // as in the lecture slides: both rounds as a jittered strip of dots on one axis, a density curve for each round above
+  const nr = nullRound(), c = S.obs;
+  const pts = (r, isNull) => ghostsOf(r).map((v, i) => ({ v, g: true, j: jit('g' + r + i), isNull })).concat(S.rounds[r].map(d => ({ v: d.v, j: jit(d.id), isNull })));
+  const P = pts(nr, true).concat(pts(3 - nr, false));
+  const lo = XLO, hi = XHI;
+  const m = { l: 16, r: 16, t: 34, b: 48 }, base = H - m.b, X = v => m.l + (v - lo) / (hi - lo) * (W - m.l - m.r);
+  const stripH = Math.min(70, (base - m.t) * 0.28), stripTop = base - stripH - 4, curveBase = stripTop - 6;
   let h = '';
-  const dot = (it, dx, fill, stroke) => `<circle cx="${m.l + (it.k - k0 + 0.5) * bw + dx}" cy="${base - r - it.i * 2 * r}" r="${r * 0.9}" fill="${fill}"${it.g ? ' fill-opacity=".5"' : ''}${stroke && !it.g ? ' stroke="var(--ink)" stroke-width="1"' : ''}/>`;
-  A.forEach(it => { const ex = extreme(it.v); h += dot(it, -bw / 4, ex ? 'var(--yellow)' : 'var(--tn)', ex); });
-  Bv.forEach(it => { const ex = extreme(it.v); h += dot(it, bw / 4, ex ? 'var(--blue)' : 'var(--red)', false); });
   if (S.tcurve){
-    // null round: t distribution; other round: smoothed 10,000 simulated draws from its deck
-    const curve = (f, n, col) => { let d = ''; const sc = Math.max(n, 30); for (let px = 0; px <= W - m.l - m.r; px += 3){ const v = (px / bw + k0) * B2; d += `${d ? 'L' : 'M'}${m.l + px},${(base - sc * B2 * f(v) * 2 * r).toFixed(1)}`; }
-      return `<path d="${d}" fill="none" stroke="${col}" stroke-width="2.5"/>`; };
-    h += curve(v => tpdf(v, df()), up.length, 'var(--ink)') + curve(altDensity(3 - nr), dn.length, 'var(--blue-dark)'); }
+    const f0 = altDensity(nr), f1 = altDensity(3 - nr), N = 240, xs = Array.from({ length: N + 1 }, (_, i) => lo + (hi - lo) * i / N);
+    const peak = Math.max(...xs.map(f0), ...xs.map(f1)), Y = d => curveBase - d / peak * (curveBase - m.t - 10);
+    const area = (f, a, b, fill) => { const seg = xs.filter(x => x >= a && x <= b); if (seg.length < 2) return '';
+      return `<path d="M${X(seg[0])},${curveBase}${seg.map(x => `L${X(x)},${Y(f(x)).toFixed(1)}`).join('')}L${X(seg[seg.length - 1])},${curveBase}Z" fill="${fill}" fill-opacity=".35"/>`; };
+    h += area(f1, -c, c, 'var(--red)') + area(f1, lo, -c, 'var(--blue)') + area(f1, c, hi, 'var(--blue)') + area(f0, lo, -c, 'var(--yellow)') + area(f0, c, hi, 'var(--yellow)');
+    const line = (f, col) => `<path d="M${xs.map(x => `${X(x)},${Y(f(x)).toFixed(1)}`).join('L')}" fill="none" stroke="${col}" stroke-width="2.5"/>`;
+    h += line(f1, 'var(--blue-dark)') + line(f0, 'var(--ink)');
+  }
+  P.forEach(p => { const ex = extreme(p.v), fill = p.isNull ? (ex ? 'var(--yellow)' : 'var(--tn)') : (ex ? 'var(--blue)' : 'var(--red)');
+    h += `<circle cx="${X(Math.max(lo, Math.min(hi, p.v)))}" cy="${stripTop + 5 + p.j * (stripH - 10)}" r="5" fill="${fill}" fill-opacity="${p.g ? .45 : .9}"${ex && p.isNull && !p.g ? ' stroke="var(--ink)" stroke-width="1"' : ''}/>`; });
   h += `<line x1="${m.l}" x2="${W - m.r}" y1="${base}" y2="${base}" stroke="var(--ink)"/>`;
-  const step = bw / B2 < 30 ? 2 : 1;
+  const step = (W - m.l - m.r) / (hi - lo) < 34 ? 2 : 1;
   for (let v = lo; v <= hi; v++){ if (v % step) continue; h += `<line x1="${X(v)}" x2="${X(v)}" y1="${base}" y2="${base + 6}" stroke="var(--ink)"/><text x="${X(v)}" y="${base + 22}" text-anchor="middle" font-size="13" fill="var(--soft)">${sgn(v) + Math.abs(v)}</text>`; }
   h += `<text x="${W / 2}" y="${H - 6}" text-anchor="middle" font-size="14" fill="var(--ink)">t</text>`;
   [c, -c].forEach(v => { const x = X(v); h += `<line x1="${x}" x2="${x}" y1="${m.t - 6}" y2="${base}" stroke="var(--ink)" stroke-width="2"/><text x="${x}" y="${m.t - 12}" text-anchor="middle" font-size="14" font-weight="600" fill="var(--ink)">t = ${f2(v)}</text>`; });
+  if (!P.length) h += `<text x="${W / 2}" y="${stripTop + stripH / 2}" text-anchor="middle" font-size="15" fill="var(--soft)">No dots yet: tick ghost dots or collect both rounds</text>`;
   svg.innerHTML = h; legend(); stats();
 }
 function legend(){
-  if (S.overlap){ const nr = nullRound(); $('legend').innerHTML = [...(S.tcurve ? [['var(--ink);height:3px;border-radius:0;vertical-align:3px', `Null: t distribution, df = ${df()}`], ['var(--blue-dark);height:3px;border-radius:0;vertical-align:3px', `Round ${3 - nr} deck: simulated`]] : []), ['var(--tn)', `True negative (round ${nr})`], ['var(--yellow)', `False positive (round ${nr})`], ['var(--blue)', `True positive (round ${3 - nr})`], ['var(--red)', `False negative (round ${3 - nr})`]].map(([c, t]) => `<span><i style="background:${c}"></i>${t}</span>`).join(''); return; }
+  if (S.overlap){ const nr = nullRound(); $('legend').innerHTML = [...(S.tcurve ? [['var(--ink);height:3px;border-radius:0;vertical-align:3px', `Round ${nr} (null true), simulated`], ['var(--blue-dark);height:3px;border-radius:0;vertical-align:3px', `Round ${3 - nr} (null false), simulated`], ['var(--yellow);opacity:.5;border-radius:2px', 'α'], ['var(--red);opacity:.5;border-radius:2px', 'β'], ['var(--blue);opacity:.5;border-radius:2px', 'Power']] : []), ['var(--tn)', `True negative (round ${nr})`], ['var(--yellow)', `False positive (round ${nr})`], ['var(--blue)', `True positive (round ${3 - nr})`], ['var(--red)', `False negative (round ${3 - nr})`]].map(([c, t]) => `<span><i style="background:${c}"></i>${t}</span>`).join(''); return; }
   const L = [['var(--blue)', 'Room']];
   if (S.round === 2) L.push(['transparent;border:1.5px dashed var(--soft);border-radius:2px', 'Round 1 (outline)']);
   if (ghostsOf(S.round).length) L.push(['var(--ghost)', 'Ghost dots (not counted)']);
