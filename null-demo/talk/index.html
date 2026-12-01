@@ -48,6 +48,7 @@ label.fld{display:flex;flex-direction:column;gap:2px;font-size:13px;color:var(--
 #qr{align-self:center;background:#fff;padding:8px;border-radius:6px}#qr img,#qr canvas{display:block}
 .code{font-family:"JetBrains Mono",monospace;font-size:22px;letter-spacing:.08em;text-align:center}
 .url{font-family:"JetBrains Mono",monospace;font-size:12px;overflow-wrap:anywhere;color:var(--soft)}
+.cm{border-collapse:collapse;font-size:15px;color:var(--soft)}.cm th{text-align:left;font-weight:600;color:var(--ink);padding:4px 14px 4px 0}.cm td{padding:4px 14px}.cm td b{margin-right:6px}.cm thead th{font-weight:500;color:var(--soft)}
 .legend{display:flex;flex-wrap:wrap;gap:4px 16px;font-size:13px;color:var(--soft);margin-top:4px}
 .legend i{display:inline-block;width:12px;height:12px;border-radius:50%;margin-right:5px;vertical-align:-1px}
 @media(max-width:600px){.mode{display:none}}
@@ -100,7 +101,7 @@ summary{min-height:44px;display:flex;align-items:center;cursor:pointer;font-weig
       <p class="small" id="roundNote"></p>
       <label class="chk"><input type="checkbox" id="cutChk"> .05 cutoffs</label>
       <label class="chk"><input type="checkbox" id="tChk"> t distribution curve</label>
-      <label class="chk"><input type="checkbox" id="ovChk"> Overlap rounds (error types)</label>
+      <label class="chk"><input type="checkbox" id="ovChk"> Compare rounds</label>
       <label class="chk"><input type="checkbox" id="ghostChk"> Ghost dots</label>
     </div>
     <div class="box hidden">
@@ -288,31 +289,30 @@ function draw(newId){
 // overlap: the round where the null is true stacks up, the other round stacks down
 function nullRound(){ const m1 = describe(deckFor(1)).m; return Math.abs(m1 - S.cfg.mu0) < 1e-9 ? 1 : 2; }
 function drawOverlap(W, H){
-  const nr = nullRound(), up = S.rounds[nr].map(d => d.v), dn = S.rounds[3 - nr].map(d => d.v), c = S.obs;
+  // both rounds on one baseline: in each bin, round with null true on the left, round with null false on the right
+  const nr = nullRound(), up = S.rounds[nr].map(d => d.v), dn = S.rounds[3 - nr].map(d => d.v), c = S.obs, B2 = Math.abs(c) / 5; // bin edges fall exactly on the cutoffs
   const all = up.concat(dn, [c, -c]);
   const lo = Math.max(-8, Math.floor(Math.min(-4, ...all))), hi = Math.min(8, Math.ceil(Math.max(4, ...all)));
-  const k0 = Math.round(lo / BW), k1 = Math.round(hi / BW), m = { l: 16, r: 16, t: 34, b: 10 }, bw = (W - m.l - m.r) / (k1 - k0 + 1);
-  const clampK = v => Math.max(k0, Math.min(k1, Math.round(v / BW))), X = v => m.l + (v / BW - k0 + 0.5) * bw;
+  const k0 = Math.floor(lo / B2), k1 = Math.ceil(hi / B2) - 1, m = { l: 16, r: 16, t: 34, b: 48 }, bw = (W - m.l - m.r) / (k1 - k0 + 1);
+  const clampK = v => Math.max(k0, Math.min(k1, Math.floor(v / B2))), X = v => m.l + (v / B2 - k0) * bw, base = H - m.b;
   const stackOf = vs => { const st = {}; return vs.map(v => { const k = clampK(v); st[k] = (st[k] || 0) + 1; return { k, i: st[k] - 1, v }; }); };
-  const A = stackOf(up), B = stackOf(dn), maxOf = L => Math.max(6, ...L.map(x => x.i + 1));
-  const band = 30, avail = H - m.t - m.b - band, mu = maxOf(A), md = maxOf(B);
-  const r = Math.max(1.5, Math.min(bw * 0.46, avail / (2 * (mu + md))));
-  const axis = m.t + avail * mu / (mu + md), low = axis + band;
+  const A = stackOf(up), Bv = stackOf(dn), mx = Math.max(6, ...A.concat(Bv).map(x => x.i + 1));
+  const r = Math.max(1.5, Math.min(bw * 0.23, (base - m.t) / (2 * mx)));
   let h = '';
-  if (S.tcurve){ let d = ''; const sc = Math.max(up.length, 30); for (let px = 0; px <= W - m.l - m.r; px += 3){ const v = (px / bw + k0 - 0.5) * BW; d += `${d ? 'L' : 'M'}${m.l + px},${(axis - sc * BW * tpdf(v, df()) * 2 * r).toFixed(1)}`; }
+  const dot = (it, dx, fill, stroke) => `<circle cx="${m.l + (it.k - k0 + 0.5) * bw + dx}" cy="${base - r - it.i * 2 * r}" r="${r * 0.9}" fill="${fill}"${stroke ? ' stroke="var(--ink)" stroke-width="1"' : ''}/>`;
+  A.forEach(it => { const ex = extreme(it.v); h += dot(it, -bw / 4, ex ? 'var(--yellow)' : 'var(--ghost)', ex); });
+  Bv.forEach(it => { const ex = extreme(it.v); h += dot(it, bw / 4, ex ? 'var(--blue)' : 'var(--red)', false); });
+  if (S.tcurve){ let d = ''; const sc = Math.max(up.length, 30); for (let px = 0; px <= W - m.l - m.r; px += 3){ const v = (px / bw + k0) * B2; d += `${d ? 'L' : 'M'}${m.l + px},${(base - sc * B2 * tpdf(v, df()) * 2 * r).toFixed(1)}`; }
     h += `<path d="${d}" fill="none" stroke="var(--ink)" stroke-width="2.5"/>`; }
-  A.forEach(it => { const ex = extreme(it.v); h += `<circle cx="${m.l + (it.k - k0 + 0.5) * bw}" cy="${axis - r - it.i * 2 * r}" r="${r * 0.9}" fill="${ex ? 'var(--yellow)' : 'var(--ghost)'}"${ex ? ' stroke="var(--ink)" stroke-width="1"' : ''}/>`; });
-  B.forEach(it => { const ex = extreme(it.v); h += `<circle cx="${m.l + (it.k - k0 + 0.5) * bw}" cy="${low + r + it.i * 2 * r}" r="${r * 0.9}" fill="${ex ? 'var(--blue)' : 'var(--red)'}"/>`; });
-  h += `<line x1="${m.l}" x2="${W - m.r}" y1="${axis}" y2="${axis}" stroke="var(--ink)"/><line x1="${m.l}" x2="${W - m.r}" y1="${low}" y2="${low}" stroke="var(--rule)"/>`;
-  const step = bw / BW < 30 ? 2 : 1;
-  for (let v = lo; v <= hi; v++){ if (v % step) continue; h += `<text x="${X(v)}" y="${axis + 19}" text-anchor="middle" font-size="13" fill="var(--soft)">${sgn(v) + Math.abs(v)}</text>`; }
-  [c, -c].forEach(v => { const x = X(v); h += `<line x1="${x}" x2="${x}" y1="${m.t - 6}" y2="${H - m.b}" stroke="var(--ink)" stroke-width="2"/><text x="${x}" y="${m.t - 12}" text-anchor="middle" font-size="14" font-weight="600" fill="var(--ink)">t = ${f2(v)}</text>`; });
-  const lab = (y, t) => `<text x="${m.l}" y="${y}" font-size="14" font-weight="600" fill="var(--ink)">${t}</text>`;
-  h += lab(m.t + 16, `Round ${nr}: null true`) + lab(H - m.b - 6, `Round ${3 - nr}: null false`);
+  h += `<line x1="${m.l}" x2="${W - m.r}" y1="${base}" y2="${base}" stroke="var(--ink)"/>`;
+  const step = bw / B2 < 30 ? 2 : 1;
+  for (let v = lo; v <= hi; v++){ if (v % step) continue; h += `<line x1="${X(v)}" x2="${X(v)}" y1="${base}" y2="${base + 6}" stroke="var(--ink)"/><text x="${X(v)}" y="${base + 22}" text-anchor="middle" font-size="13" fill="var(--soft)">${sgn(v) + Math.abs(v)}</text>`; }
+  h += `<text x="${W / 2}" y="${H - 6}" text-anchor="middle" font-size="14" fill="var(--ink)">t</text>`;
+  [c, -c].forEach(v => { const x = X(v); h += `<line x1="${x}" x2="${x}" y1="${m.t - 6}" y2="${base}" stroke="var(--ink)" stroke-width="2"/><text x="${x}" y="${m.t - 12}" text-anchor="middle" font-size="14" font-weight="600" fill="var(--ink)">t = ${f2(v)}</text>`; });
   svg.innerHTML = h; legend(); stats();
 }
 function legend(){
-  if (S.overlap){ $('legend').innerHTML = [['var(--yellow)', 'Type I error: null true, rejected'], ['var(--ghost)', 'Null true, not rejected'], ['var(--red)', 'Type II error: null false, not rejected'], ['var(--blue)', 'Null false, rejected']].map(([c, t]) => `<span><i style="background:${c}"></i>${t}</span>`).join(''); return; }
+  if (S.overlap){ const nr = nullRound(); $('legend').innerHTML = [['var(--ghost)', `True negative (round ${nr})`], ['var(--yellow)', `False positive (round ${nr})`], ['var(--blue)', `True positive (round ${3 - nr})`], ['var(--red)', `False negative (round ${3 - nr})`]].map(([c, t]) => `<span><i style="background:${c}"></i>${t}</span>`).join(''); return; }
   const L = [['var(--blue)', 'Room']];
   if (S.round === 2) L.push(['transparent;border:1.5px dashed var(--soft);border-radius:2px', 'Round 1 (outline)']);
   if (S.ghost) L.push(['var(--ghost)', 'Ghost dots']);
@@ -322,9 +322,12 @@ function legend(){
   $('legend').innerHTML = L.map(([c, t]) => `<span><i style="background:${c}"></i>${t}</span>`).join('');
 }
 function stats(){
-  if (S.overlap){ const nr = nullRound(), a = S.rounds[nr], b = S.rounds[3 - nr], pc = (k, n) => n ? ` (${(100 * k / n).toFixed(0)}%)` : '';
-    const t1 = a.filter(d => extreme(d.v)).length, t2 = b.filter(d => !extreme(d.v)).length;
-    $('stats').innerHTML = `<span><b>${t1} of ${a.length}</b>Type I errors${pc(t1, a.length)}</span><span><b>${t2} of ${b.length}</b>Type II errors${pc(t2, b.length)}</span>` + (b.length ? `<span><b>${(100 * (b.length - t2) / b.length).toFixed(0)}%</b>power</span>` : ''); return; }
+  if (S.overlap){ const nr = nullRound(), a = S.rounds[nr], b = S.rounds[3 - nr];
+    const fp = a.filter(d => extreme(d.v)).length, tn = a.length - fp, tp = b.filter(d => extreme(d.v)).length, fn = b.length - tp;
+    const pc = (k, n) => n ? `${(100 * k / n).toFixed(0)}%` : '–', cell = (k, n, lab, col) => `<td style="box-shadow:inset 4px 0 0 ${col}"><b>${k}</b>${lab} <span class="small">${pc(k, n)}</span></td>`;
+    $('stats').innerHTML = `<table class="cm"><thead><tr><th></th><th>Not significant</th><th>Significant</th></tr></thead><tbody>
+      <tr><th>Round ${nr}: null true</th>${cell(tn, a.length, 'true negatives', 'var(--ghost)')}${cell(fp, a.length, 'false positives', 'var(--yellow)')}</tr>
+      <tr><th>Round ${3 - nr}: null false</th>${cell(fn, b.length, 'false negatives', 'var(--red)')}${cell(tp, b.length, 'true positives', 'var(--blue)')}</tr></tbody></table>`; return; }
   const live = S.rounds[S.round], n = live.length;
   let out = `<span><b>${n}</b>t values from the room</span>`;
   if (S.obs !== null){
