@@ -418,7 +418,7 @@ $('cards').oninput = checkWork; $('ans').oninput = () => { if ($('cards').value.
 $('useT').onclick = () => { if (workT !== null) submit(workT); };
 
 // ---- keys (talk version): T test dots, C clear round, P phone view ----
-document.addEventListener('keydown', e => { if (e.target.matches('input,select,textarea') || e.metaKey || e.ctrlKey || e.altKey || isPhoneLink) return;
+document.addEventListener('keydown', e => { if (e.target.matches('input[type=text],input[type=number],select,textarea') || e.metaKey || e.ctrlKey || e.altKey || isPhoneLink) return;
   const k = e.key.toLowerCase();
   if (k === 't') $('addTest').click(); else if (k === 'c') $('clear').click(); else if (k === 'p') show(isPhoneView() ? 'present' : 'phone'); });
 // ---- views ----
