@@ -104,6 +104,7 @@ summary{min-height:44px;display:flex;align-items:center;cursor:pointer;font-weig
       <label class="chk"><input type="checkbox" id="ovChk"> Compare rounds</label>
       <label class="chk"><input type="checkbox" id="ghost1"> Ghost dots in round 1</label>
       <label class="chk"><input type="checkbox" id="ghost2"> Ghost dots in round 2</label>
+      <button id="regen">New ghost dots</button>
       <button id="clearVis">Clear this round</button>
     </div>
     <div class="box hidden">
@@ -120,7 +121,7 @@ summary{min-height:44px;display:flex;align-items:center;cursor:pointer;font-weig
     <div class="box hidden">
       <p class="small" id="cutNote"></p>
       <input type="checkbox" id="simChk">
-      <div class="row"><input type="number" id="ghostN" min="0" max="200" value="30" aria-label="Number of ghost dots"><span class="small">ghost dots (not counted)</span></div>
+      <div class="row"><input type="number" id="ghostN" min="0" max="200" value="50" aria-label="Number of ghost dots"><span class="small">ghost dots (not counted)</span></div>
     </div>
     <div class="box hidden">
       <h2>Test and reset</h2>
@@ -388,6 +389,7 @@ $('tChk').onchange = e => { S.tcurve = e.target.checked; draw(); };
 $('simChk').onchange = e => { S.sim = e.target.checked; draw(); };
 [1, 2].forEach(r => $('ghost' + r).onchange = e => { S.ghostOn[r] = e.target.checked; if (anyGhost()) makeGhosts(); draw(); });
 $('clearVis').onclick = () => $('clear').click();
+$('regen').onclick = () => { makeGhosts(true); draw(); };
 $('ghostN').onchange = () => { if (anyGhost()){ makeGhosts(true); draw(); } };
 $('addTest').onclick = () => { const d = deckFor(S.round); for (let i = 0; i < 10; i++){ const t = drawT(d); if (t !== null) send({ t: 'sub', v: +t.toFixed(2), r: S.round, id: uid() }); } };
 $('clear').onclick = () => { S.rounds[S.round] = []; S.cleared[S.round] = Date.now(); store.set('nd-cleared' + S.round + '-' + room, S.cleared[S.round]); draw(); };
@@ -438,7 +440,7 @@ $('useT').onclick = () => { if (workT !== null) submit(workT); };
 // ---- keys (talk version): T test dots, C clear round, P phone view ----
 document.addEventListener('keydown', e => { if (e.target.matches('input[type=text],input[type=number],select,textarea') || e.metaKey || e.ctrlKey || e.altKey || isPhoneLink) return;
   const k = e.key.toLowerCase();
-  if (k === 't') $('addTest').click(); else if (k === 'c') $('clear').click(); else if (k === 'p') show(isPhoneView() ? 'present' : 'phone'); });
+  if (k === 't') $('addTest').click(); else if (k === 'c') $('clear').click(); else if (k === 'g') $('regen').click(); else if (k === 'p') show(isPhoneView() ? 'present' : 'phone'); });
 // ---- views ----
 let phoneSynced = false;
 function show(v){ const ph = v === 'phone';
