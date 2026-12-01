@@ -102,7 +102,9 @@ summary{min-height:44px;display:flex;align-items:center;cursor:pointer;font-weig
       <label class="chk"><input type="checkbox" id="cutChk"> .05 cutoffs</label>
       <label class="chk"><input type="checkbox" id="tChk"> t distribution curve</label>
       <label class="chk"><input type="checkbox" id="ovChk"> Compare rounds</label>
-      <label class="chk"><input type="checkbox" id="ghostChk"> Ghost dots</label>
+      <label class="chk"><input type="checkbox" id="ghost1"> Ghost dots in round 1</label>
+      <label class="chk"><input type="checkbox" id="ghost2"> Ghost dots in round 2</label>
+      <button id="clearVis">Clear this round</button>
     </div>
     <div class="box hidden">
       <h2>Cards</h2>
@@ -203,7 +205,9 @@ let ghostKey = '';
 function makeGhosts(force){ const n = Math.max(0, Math.min(200, +$('ghostN').value || 0)), key = [n, S.cfg.deck1, S.cfg.deck2, S.cfg.n, S.cfg.repl, S.cfg.mu0].join('|');
   if (!force && key === ghostKey) return; ghostKey = key; S.gh = {};
   for (const r of [1, 2]){ const d = deckFor(r), g = []; while (g.length < n){ const t = drawT(d); if (t !== null) g.push(t); } S.gh[r] = g; } }
-const ghostsOf = r => S.ghost && S.gh ? S.gh[r] : [];
+S.ghostOn = { 1: false, 2: false };
+const anyGhost = () => S.ghostOn[1] || S.ghostOn[2];
+const ghostsOf = r => S.ghostOn[r] && S.gh ? S.gh[r] : [];
 
 // ---- transport: ntfy.sh when reachable, otherwise this device only ----
 const bc = 'BroadcastChannel' in window ? new BroadcastChannel(topic) : null;
@@ -319,7 +323,7 @@ function legend(){
   if (S.overlap){ const nr = nullRound(); $('legend').innerHTML = [['var(--tn)', `True negative (round ${nr})`], ['var(--yellow)', `False positive (round ${nr})`], ['var(--blue)', `True positive (round ${3 - nr})`], ['var(--red)', `False negative (round ${3 - nr})`]].map(([c, t]) => `<span><i style="background:${c}"></i>${t}</span>`).join(''); return; }
   const L = [['var(--blue)', 'Room']];
   if (S.round === 2) L.push(['transparent;border:1.5px dashed var(--soft);border-radius:2px', 'Round 1 (outline)']);
-  if (S.ghost) L.push(['var(--ghost)', 'Ghost dots']);
+  if (ghostsOf(S.round).length) L.push(['var(--ghost)', 'Ghost dots (not counted)']);
   if (S.sim) L.push(['var(--tint);border:1px solid var(--blue);border-radius:2px', '10,000 simulated draws']);
   if (S.tcurve) L.push(['var(--ink);height:3px;border-radius:0;vertical-align:3px', `t distribution, df = ${df()}`]);
   if (S.obs !== null) L.push(['var(--yellow)', 'Beyond the cutoffs (p < .05)']);
@@ -331,7 +335,7 @@ function stats(){
     const pc = (k, n) => n ? `${(100 * k / n).toFixed(0)}%` : '–', cell = (k, n, lab, col) => `<td style="box-shadow:inset 4px 0 0 ${col}"><b>${k}</b>${lab} <span class="small">${pc(k, n)}</span></td>`;
     $('stats').innerHTML = `<table class="cm"><thead><tr><th></th><th>Not significant</th><th>Significant</th></tr></thead><tbody>
       <tr><th>Round ${nr}: null true</th>${cell(tn, a.length, 'true negatives', 'var(--tn)')}${cell(fp, a.length, 'false positives', 'var(--yellow)')}</tr>
-      <tr><th>Round ${3 - nr}: null false</th>${cell(fn, b.length, 'false negatives', 'var(--red)')}${cell(tp, b.length, 'true positives', 'var(--blue)')}</tr></tbody></table>` + (S.ghost ? `<p class="small">Includes ${ghostsOf(1).length} ghost dots per round (faded).</p>` : ''); return; }
+      <tr><th>Round ${3 - nr}: null false</th>${cell(fn, b.length, 'false negatives', 'var(--red)')}${cell(tp, b.length, 'true positives', 'var(--blue)')}</tr></tbody></table>` + (anyGhost() ? `<p class="small">Faded dots are ghost dots and are included in the counts: ${[1, 2].filter(r => S.ghostOn[r]).map(r => `round ${r}: ${ghostsOf(r).length}`).join(', ')}.</p>` : ''); return; }
   const live = S.rounds[S.round], n = live.length;
   let out = `<span><b>${n}</b>t values from the room</span>`;
   if (S.obs !== null){
@@ -356,7 +360,7 @@ function readCfg(){
   const cur = S.round === 1 ? sa : sb, isNull = Math.abs(cur.m - s0.m) < 1e-9;
   $('roundNote').textContent = `This deck's mean is ${+cur.m.toFixed(2)}, tested against ${+s0.m.toFixed(2)}, so the null is ${isNull ? 'true' : 'false'}.` + (S.round === 2 ? ' Round 1 is the dashed outline.' : '');
   setCut();
-  if (S.ghost) makeGhosts();
+  if (anyGhost()) makeGhosts();
 }
 function cfgChanged(){ readCfg(); sendCtl(); draw(); }
 ['deck0', 'deck1', 'deck2', 'nIn', 'repl'].forEach(id => $(id).onchange = cfgChanged);
@@ -369,8 +373,9 @@ $('cutChk').onchange = () => { if (S.overlap && !$('cutChk').checked) $('cutChk'
 $('ovChk').onchange = e => { S.overlap = e.target.checked; if (S.overlap){ $('cutChk').checked = true; setCut(); } draw(); };
 $('tChk').onchange = e => { S.tcurve = e.target.checked; draw(); };
 $('simChk').onchange = e => { S.sim = e.target.checked; draw(); };
-$('ghostChk').onchange = e => { S.ghost = e.target.checked; if (S.ghost) makeGhosts(); draw(); };
-$('ghostN').onchange = () => { if (S.ghost){ makeGhosts(true); draw(); } };
+[1, 2].forEach(r => $('ghost' + r).onchange = e => { S.ghostOn[r] = e.target.checked; if (anyGhost()) makeGhosts(); draw(); });
+$('clearVis').onclick = () => $('clear').click();
+$('ghostN').onchange = () => { if (anyGhost()){ makeGhosts(true); draw(); } };
 $('addTest').onclick = () => { const d = deckFor(S.round); for (let i = 0; i < 10; i++){ const t = drawT(d); if (t !== null) send({ t: 'sub', v: +t.toFixed(2), r: S.round, id: uid() }); } };
 $('clear').onclick = () => { S.rounds[S.round] = []; S.cleared[S.round] = Date.now(); store.set('nd-cleared' + S.round + '-' + room, S.cleared[S.round]); draw(); };
 
