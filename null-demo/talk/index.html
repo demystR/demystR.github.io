@@ -159,7 +159,7 @@ const f2 = v => sgn(v) + Math.abs(v).toFixed(2);
 const fmtP = p => p < 0.001 ? '< .001' : '= ' + p.toFixed(3).replace(/^0/, '');
 const uid = () => Math.random().toString(36).slice(2, 10);
 const BW = 0.25; // bin width in t units
-const XLO = -8, XHI = 6; // fixed x axis
+const XLO = -8, XHI = 8; // fixed x axis, 0 in the centre
 
 // ---- statistics ----
 function lgamma(x){ const g = [676.5203681218851,-1259.1392167224028,771.32342877765313,-176.61502916214059,12.507343278686905,-0.13857109526572012,9.9843695780195716e-6,1.5056327351493116e-7];
