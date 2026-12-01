@@ -293,7 +293,7 @@ Sean Westwood
 <li class="fragment">An ideal starting point for demystification!!</li>
 </ul>
 <div class="fragment absolute" style="right: 100px; width: 400px; height: 400px; ">
-<p><img data-src="images/mean.png"></p>
+<p><img data-src="images/mean-visual.png" style="width:100%;height:auto;" alt="Ten scores as dots with the mean as a vertical line"></p>
 </div>
 <div class="fragment absolute" style="left: 150px; bottom: 150px; ">
 <p><span class="math display">\[
@@ -493,11 +493,16 @@ Sean Westwood
 <li class="fragment">We can use our new mean function too!</li>
 </ul>
 <div class="fragment absolute" style="right: 50px; width: 400px; height: 400px; ">
-<p><img data-src="images/var.png"></p>
+<p><img data-src="images/variance-visual.png" style="width:100%;height:auto;" alt="Three curves with the same mean and different spreads"></p>
 </div>
 <div class="fragment absolute" style="left: 150px; bottom: 150px; ">
 <p><span class="math display">\[\sigma^2 = \frac{\sum(x - \bar{x})^2}{n-1}\]</span></p>
 </div>
+</section>
+<section id="seeing-squared-distances" class="slide level2">
+<h2>Variance: Distances from the Mean</h2>
+<p>Squaring makes every distance positive, and the biggest distances count the most</p>
+<p><img data-src="images/squared-visual.png" style="max-height:480px;width:auto;" alt="Each score's distance from the mean, and the same distances squared"></p>
 </section>
 <section id="variance-function-input" class="slide level2" data-auto-animate="true">
 <h2 data-id="quarto-animate-title">Variance Function: Input</h2>
@@ -773,6 +778,11 @@ SE = \frac{s}{\sqrt{n}}
 <div class="fragment">
 <p>Where <span class="math inline">\(s\)</span> is the standard deviation of the sample (i.e.&nbsp;the square root of the variance)</p>
 </div>
+</section>
+<section id="seeing-standard-error" class="slide level2">
+<h2>SD vs SE</h2>
+<p>The SD is the spread of the scores in one sample; the SE is the spread of the means of many samples</p>
+<p><img data-src="images/se-visual.png" style="max-height:480px;width:auto;" alt="Ten scores with SD 4.4, and the means of 1000 samples with SD 1.4"></p>
 </section>
 <section id="sem-function-input" class="slide level2" data-auto-animate="true">
 <h2 data-id="quarto-animate-title">SEM Function: Input</h2>

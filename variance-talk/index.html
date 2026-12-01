@@ -1,0 +1,231 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Variance, demystified (demystR lightning talk slide)</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+:root{
+  --dm-blue:#467AAC; --dm-blue-dark:#2F5B85; --dm-blue-tint:#EDF3F9;
+  --dm-ink:#1C2530; --dm-ink-soft:#4A5868; --dm-yellow:#F2C230; --dm-yellow-tint:#FFF5D1;
+  --dm-rule:#DDE3EA; --dist:#D55E00; --sq:#7B4AB8;
+  --math:"Cambria Math","STIX Two Math","Latin Modern Math","Times New Roman",serif;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+code,pre,.fig text,.foot .data{font-variant-ligatures:none !important;font-feature-settings:"calt" 0,"liga" 0 !important}
+html,body{height:100%;background:#cfd6de}
+body{display:flex;align-items:center;justify-content:center;overflow:hidden;
+  font-family:"Inter",system-ui,"Segoe UI",sans-serif;color:var(--dm-ink)}
+/* fixed 1920x1080 stage, scaled to fit any window */
+.slide{width:1920px;height:1080px;background:#fff;position:relative;flex:none;
+  border-top:10px solid var(--dm-blue);box-shadow:inset 0 5px 0 var(--dm-yellow);
+  padding:44px 80px 0;transform-origin:center center}
+.kicker{font:600 22px "Inter",sans-serif;letter-spacing:.08em;text-transform:uppercase;color:var(--dm-blue)}
+h1{font:700 60px/1.1 "Space Grotesk","Inter",sans-serif;letter-spacing:-.015em;margin-top:6px}
+h1 em{font-style:normal;box-shadow:inset 0 -.28em 0 var(--dm-yellow-tint), inset 0 -.12em 0 var(--dm-yellow)}
+.cols{display:grid;grid-template-columns:640px 470px 570px;column-gap:40px;margin-top:34px;align-items:start}
+.col{position:relative}
+.step{display:flex;align-items:center;gap:14px;margin-bottom:18px;
+  font:700 30px "Space Grotesk","Inter",sans-serif}
+.step .n{width:46px;height:46px;border-radius:50%;background:var(--dm-blue);color:#fff;
+  display:grid;place-items:center;font-size:26px;flex:none}
+.step small{font:500 21px "Inter",sans-serif;color:var(--dm-ink-soft);margin-left:2px}
+.col+.col::before{content:"";position:absolute;left:-21px;top:4px;bottom:0;border-left:2px solid var(--dm-rule)}
+/* figure */
+.fig{width:660px;height:auto;display:block;margin-left:-10px}
+.fig .track{stroke:#EEF1F4;stroke-width:2}
+.fig .mean{stroke:var(--dm-ink);stroke-width:3;stroke-dasharray:7 6}
+.fig .meanlab{font:600 19px "Inter";fill:var(--dm-ink)}
+.fig .dist{stroke:var(--dist);stroke-width:6;stroke-linecap:round;opacity:.85}
+.fig .pt{fill:var(--dm-blue);stroke:#fff;stroke-width:2.5}
+.fig .hdr{font:600 17px "Inter";fill:var(--dm-ink-soft)}
+.fig .dval{font:500 20px "JetBrains Mono";fill:var(--dist)}
+.fig .sq{fill:var(--sq);opacity:.85}
+.fig .sval{font:500 19px "JetBrains Mono";fill:var(--sq)}
+.fig .tick{font:400 17px "Inter";fill:var(--dm-ink-soft)}
+.fig .axis{font:500 18px "Inter";fill:var(--dm-ink-soft)}
+/* equation */
+.eq{display:flex;align-items:center;justify-content:center;gap:22px;font-family:var(--math);
+  font-size:64px;background:var(--dm-blue-tint);border-radius:14px;padding:30px 10px 34px;margin-bottom:26px}
+.eq i{font-style:italic}
+.frac{display:inline-flex;flex-direction:column;align-items:center}
+.frac .num{padding:0 8px 8px;border-bottom:3px solid var(--dm-ink);white-space:nowrap}
+.frac .den{padding-top:6px}
+.xbar{display:inline-block;border-top:3px solid currentColor;line-height:.9;padding-top:2px;font-style:italic}
+.c-dist{color:var(--dist)} .c-sq{color:var(--sq)} .c-sum{color:var(--dm-blue)}
+.c-df{background:var(--dm-yellow-tint);box-shadow:inset 0 -.14em 0 var(--dm-yellow);padding:0 .12em;border-radius:3px}
+.eq sup{font-size:.6em;vertical-align:.85em;line-height:0}
+.eq sub{font-size:.55em;vertical-align:-.3em;line-height:0}
+.eq .sigma{font-size:1.25em;vertical-align:-.1em;margin-right:6px;font-style:normal}
+ol.recipe{list-style:none;counter-reset:r;font-size:24px;line-height:1.35}
+ol.recipe li{counter-increment:r;display:grid;grid-template-columns:34px 1fr;margin-bottom:16px}
+ol.recipe li::before{content:counter(r);font:700 22px "Space Grotesk";color:var(--dm-ink-soft)}
+ol.recipe b{font-weight:600}
+ol.recipe .eg{display:block;color:var(--dm-ink-soft);font-size:20px;font-family:"JetBrains Mono",monospace;margin-top:2px}
+/* code */
+pre{font:400 19px/1.62 "JetBrains Mono",Consolas,monospace;background:var(--dm-blue-tint);
+  border-radius:14px;padding:22px 24px;white-space:pre;color:var(--dm-ink)}
+pre .k{color:var(--dm-blue-dark);font-weight:700}
+pre .cm{color:#6B7785}
+pre .fill{border-radius:4px;padding:1px 3px;outline:2px dashed rgba(28,37,48,.22);outline-offset:1px}
+pre .out{color:var(--dm-ink-soft)}
+.note{font-size:20px;line-height:1.4;color:var(--dm-ink-soft);margin-top:16px}
+.note .chip{display:inline-block;border:2px dashed rgba(28,37,48,.35);border-radius:4px;width:46px;height:20px;vertical-align:-3px}
+.check{margin-top:16px;display:flex;align-items:center;gap:14px;font-size:22px;font-weight:600}
+.check .tick{width:34px;height:34px;border-radius:50%;background:var(--dm-yellow);display:grid;place-items:center;font-size:20px;color:var(--dm-ink);flex:none}
+/* footer */
+.foot{position:absolute;left:0;right:0;bottom:0;height:64px;background:var(--dm-ink);color:#fff;
+  display:flex;align-items:center;justify-content:space-between;padding:0 80px;font-size:20px}
+.foot .brand{font:700 24px "Space Grotesk",sans-serif}
+.foot .brand span{color:var(--dm-yellow)}
+.foot .data{font-family:"JetBrains Mono",monospace;font-size:18px;color:#C9D3DD}
+/* step-through mode: open with #steps, then → / space / click */
+.hidden{opacity:0;transform:translateY(12px)}
+.col{transition:opacity .35s ease, transform .35s ease}
+</style>
+</head>
+<body>
+<main class="slide" id="slide">
+  <div class="kicker">demystR · Demystifying basic stats</div>
+  <h1>See it, write it, <em>build it</em>: variance</h1>
+
+  <div class="cols">
+    <section class="col" data-step="1">
+      <div class="step"><span class="n">1</span>See it <small>how far is each score from the mean?</small></div>
+<svg viewBox="0 0 640 590" class="fig" role="img" aria-label="Dot plot of ten scores with orange lines from each score to the mean of 50, and purple bars showing each squared distance; the 59 has by far the largest bar.">
+<text x="432" y="22" class="hdr" text-anchor="end">distance</text>
+<text x="462" y="22" class="hdr">squared</text>
+<line x1="167.5" y1="34" x2="167.5" y2="492" class="mean"/>
+<line x1="40.0" y1="56" x2="380.0" y2="56" class="track"/>
+<line x1="167.5" y1="56" x2="40.0" y2="56" class="dist"/>
+<circle cx="40.0" cy="56" r="9" class="pt"/>
+<text x="432" y="63" class="dval" text-anchor="end">−6</text>
+<rect x="462" y="45" width="66.7" height="22" rx="3" class="sq"/>
+<text x="536.7" y="63" class="sval">36</text>
+<line x1="40.0" y1="102" x2="380.0" y2="102" class="track"/>
+<line x1="167.5" y1="102" x2="82.5" y2="102" class="dist"/>
+<circle cx="82.5" cy="102" r="9" class="pt"/>
+<text x="432" y="109" class="dval" text-anchor="end">−4</text>
+<rect x="462" y="91" width="29.6" height="22" rx="3" class="sq"/>
+<text x="499.6" y="109" class="sval">16</text>
+<line x1="40.0" y1="148" x2="380.0" y2="148" class="track"/>
+<line x1="167.5" y1="148" x2="103.75" y2="148" class="dist"/>
+<circle cx="103.75" cy="148" r="9" class="pt"/>
+<text x="432" y="155" class="dval" text-anchor="end">−3</text>
+<rect x="462" y="137" width="16.7" height="22" rx="3" class="sq"/>
+<text x="486.7" y="155" class="sval">9</text>
+<line x1="40.0" y1="194" x2="380.0" y2="194" class="track"/>
+<line x1="167.5" y1="194" x2="125.0" y2="194" class="dist"/>
+<circle cx="125.0" cy="194" r="9" class="pt"/>
+<text x="432" y="201" class="dval" text-anchor="end">−2</text>
+<rect x="462" y="183" width="7.4" height="22" rx="3" class="sq"/>
+<text x="477.4" y="201" class="sval">4</text>
+<line x1="40.0" y1="240" x2="380.0" y2="240" class="track"/>
+<line x1="167.5" y1="240" x2="146.25" y2="240" class="dist"/>
+<circle cx="146.25" cy="240" r="9" class="pt"/>
+<text x="432" y="247" class="dval" text-anchor="end">−1</text>
+<rect x="462" y="229" width="2.5" height="22" rx="3" class="sq"/>
+<text x="472.5" y="247" class="sval">1</text>
+<line x1="40.0" y1="286" x2="380.0" y2="286" class="track"/>
+<line x1="167.5" y1="286" x2="146.25" y2="286" class="dist"/>
+<circle cx="146.25" cy="286" r="9" class="pt"/>
+<text x="432" y="293" class="dval" text-anchor="end">−1</text>
+<rect x="462" y="275" width="2.5" height="22" rx="3" class="sq"/>
+<text x="472.5" y="293" class="sval">1</text>
+<line x1="40.0" y1="332" x2="380.0" y2="332" class="track"/>
+<line x1="167.5" y1="332" x2="188.75" y2="332" class="dist"/>
+<circle cx="188.75" cy="332" r="9" class="pt"/>
+<text x="432" y="339" class="dval" text-anchor="end">+1</text>
+<rect x="462" y="321" width="2.5" height="22" rx="3" class="sq"/>
+<text x="472.5" y="339" class="sval">1</text>
+<line x1="40.0" y1="378" x2="380.0" y2="378" class="track"/>
+<line x1="167.5" y1="378" x2="210.0" y2="378" class="dist"/>
+<circle cx="210.0" cy="378" r="9" class="pt"/>
+<text x="432" y="385" class="dval" text-anchor="end">+2</text>
+<rect x="462" y="367" width="7.4" height="22" rx="3" class="sq"/>
+<text x="477.4" y="385" class="sval">4</text>
+<line x1="40.0" y1="424" x2="380.0" y2="424" class="track"/>
+<line x1="167.5" y1="424" x2="273.75" y2="424" class="dist"/>
+<circle cx="273.75" cy="424" r="9" class="pt"/>
+<text x="432" y="431" class="dval" text-anchor="end">+5</text>
+<rect x="462" y="413" width="46.3" height="22" rx="3" class="sq"/>
+<text x="516.3" y="431" class="sval">25</text>
+<line x1="40.0" y1="470" x2="380.0" y2="470" class="track"/>
+<line x1="167.5" y1="470" x2="358.75" y2="470" class="dist"/>
+<circle cx="358.75" cy="470" r="9" class="pt"/>
+<text x="432" y="477" class="dval" text-anchor="end">+9</text>
+<rect x="462" y="459" width="150.0" height="22" rx="3" class="sq"/>
+<text x="620.0" y="477" class="sval">81</text>
+<text x="40.0" y="524" class="tick" text-anchor="middle">44</text>
+<text x="125.0" y="524" class="tick" text-anchor="middle">48</text>
+<text x="210.0" y="524" class="tick" text-anchor="middle">52</text>
+<text x="295.0" y="524" class="tick" text-anchor="middle">56</text>
+<text x="380.0" y="524" class="tick" text-anchor="middle">60</text>
+<text x="167.5" y="28" class="meanlab" text-anchor="middle">mean = 50</text>
+<text x="210.0" y="552" class="axis" text-anchor="middle">score</text>
+</svg>    </section>
+
+    <section class="col" data-step="2">
+      <div class="step"><span class="n">2</span>Write it <small>the same picture, as maths</small></div>
+      <div class="eq" role="img" aria-label="s squared equals the sum of x i minus x bar, squared, divided by n minus 1">
+        <span><i>s</i><sup>2</sup> =</span>
+        <span class="frac">
+          <span class="num"><span class="sigma c-sum">Σ</span><span class="c-dist">(<i>x</i><sub><i>i</i></sub> − <span class="xbar">x</span>)</span><sup class="c-sq">2</sup></span>
+          <span class="den"><span class="c-df"><i>n</i> − 1</span></span>
+        </span>
+      </div>
+      <ol class="recipe">
+        <li><span>take each score, <b class="c-dist">subtract the mean</b><span class="eg">orange lines: −6 … +9</span></span></li>
+        <li><span><b class="c-sq">square</b> each distance<span class="eg">purple bars: 36 … 81</span></span></li>
+        <li><span><b class="c-sum">add</b> them all up<span class="eg">36 + 16 + … + 81 = 178</span></span></li>
+        <li><span><b><span class="c-df">divide by <i>n</i> − 1</span></b><span class="eg">178 / 9 = 19.78</span></span></li>
+      </ol>
+    </section>
+
+    <section class="col" data-step="3">
+      <div class="step"><span class="n">3</span>Build it <small>one line per piece of the equation</small></div>
+<pre><span class="cm"># exercise: fill in the right-hand sides</span>
+my_var <span class="k">&lt;-</span> <span class="k">function</span>(x) {
+  n <span class="k">&lt;-</span> <span class="fill">length(x)</span>
+  mean_x <span class="k">&lt;-</span> <span class="fill">my_mean(x)</span>
+  squared_distances <span class="k">&lt;-</span> <span class="fill"><span class="c-dist">(x - mean_x)</span><span class="c-sq">^2</span></span>
+  total_squared_distance <span class="k">&lt;-</span>
+    <span class="fill"><span class="c-sum">sum(</span>squared_distances<span class="c-sum">)</span></span>
+  output <span class="k">&lt;-</span> <span class="fill">total_squared_distance / <span class="c-df">(n - 1)</span></span>
+  return(output)
+}
+
+my_var(x)
+<span class="out">#&gt; [1] 19.77778</span>
+var(x)        <span class="cm"># R's built-in version</span>
+<span class="out">#&gt; [1] 19.77778</span></pre>
+      <p class="note">Students get the skeleton with each <span class="chip"></span> blank. <code style="font-family:'JetBrains Mono';color:var(--dm-ink)">my_mean()</code> is the function they wrote one step earlier, so the toolbox builds on itself.</p>
+      <div class="check"><span class="tick">✓</span><span>Same answer as R's <code style="font-family:'JetBrains Mono'">var()</code>, but now it isn't a black box</span></div>
+    </section>
+  </div>
+
+  <footer class="foot">
+    <span class="brand">demyst<span>R</span></span>
+    <span class="data">x &lt;- c(44, 46, 47, 48, 49, 49, 51, 52, 55, 59)   # mean 50, the same ten scores in all three panels</span>
+  </footer>
+</main>
+<script>
+// Scale the 1920x1080 slide to fit the window.
+const slide=document.getElementById('slide');
+function fit(){const s=Math.min(innerWidth/1920,innerHeight/1080);slide.style.transform=`scale(${s})`;}
+addEventListener('resize',fit);fit();
+// Step-through for presenting live: open with #steps, then press → / space / click to reveal panels.
+const cols=[...document.querySelectorAll('.col')];
+let shown=cols.length;
+function render(){cols.forEach((c,i)=>c.classList.toggle('hidden',i>=shown));}
+if(location.hash==='#steps'){shown=1;render();}
+function next(){if(shown<cols.length){shown++;render();}}
+function prev(){if(shown>1){shown--;render();}}
+addEventListener('keydown',e=>{if(['ArrowRight','ArrowDown',' ','PageDown','Enter'].includes(e.key)){e.preventDefault();next();}
+  if(['ArrowLeft','ArrowUp','PageUp','Backspace'].includes(e.key)){e.preventDefault();prev();}});
+addEventListener('click',next);
+</script>
+</body>
+</html>

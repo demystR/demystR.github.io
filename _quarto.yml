@@ -4,6 +4,7 @@ project:
   resources:
     - null-demo/
     - functions-talk/
+    - variance-talk/
 
 website:
   title: "demystR"

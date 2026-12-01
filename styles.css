@@ -97,3 +97,9 @@ a.book-link:hover h3, a.book-link:focus h3 { text-decoration: underline; text-de
   .hero-logo { width: 90px; }
   .hero-text h1 { font-size: 2.1rem; }
 }
+
+/* Talks & demos list ---------------------------------------------------- */
+.talks ul { list-style: none; padding: 0; margin: 0.5rem 0 0; }
+.talks li { padding: 0.55rem 0; border-bottom: 1px solid var(--dm-rule); }
+.talks li:last-child { border-bottom: none; }
+.talks strong { color: var(--dm-ink-soft); font-weight: 600; font-size: 0.95rem; }
