@@ -43,9 +43,7 @@ Open the black box of statistical functions and models one step at a time.
 ### Talks & demos
 
 ::: {.talks}
-- **Dec 2026** · [Variance, demystified](variance-talk/){target="_blank"}: lightning talk slide
-- **Dec 2026** · [Null distribution of t](null-demo/){target="_blank"}: live classroom demo ([talk version](null-demo/talk/){target="_blank"})
-- **2024** · [Demystifying Functions](functions-talk/){target="_blank"}: slides building mean, variance and standard error functions in R
+- [Demystifying Functions](functions-talk/)
 :::
 
 ## Acknowledgements
